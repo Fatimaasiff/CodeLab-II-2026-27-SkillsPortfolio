@@ -75,7 +75,6 @@ class AlexaJokeApp:
         return "#{:02X}{:02X}{:02X}".format(*rgb)
 
     def _draw_pink_brown_background(self):
-        """Draw a smooth vertical pink-to-brown blended background across the window."""
         w, h = 720, 500
         if self.bg_canvas is None:
             self.bg_canvas = tk.Canvas(
@@ -106,3 +105,90 @@ class AlexaJokeApp:
 
         self.bg_canvas.place(x=0, y=0, width=w, height=h)
         tk.Misc.lower(self.bg_canvas)
+        def _draw_pink_brown_background(self):
+         w, h = 720, 500
+        if self.bg_canvas is None:
+            self.bg_canvas = tk.Canvas(
+                self.root,
+                width=w,
+                height=h,
+                bd=0,
+                highlightthickness=0,
+            )
+        self.bg_canvas.delete("all")
+
+        top_rgb = self._hex_to_rgb(self.BG_PINK_TOP)
+        mid_rgb = self._hex_to_rgb(self.BG_PINK_MID)
+        bot_rgb = self._hex_to_rgb(self.BG_BROWN_BOTTOM)
+
+        # Blend pink at the top through rose-pink to warm cocoa brown at the bottom
+        for y in range(h):
+            t = y / max(h - 1, 1)
+            if t < 0.5:
+                local_t = t / 0.5
+                c1, c2 = top_rgb, mid_rgb
+            else:
+                local_t = (t - 0.5) / 0.5
+                c1, c2 = mid_rgb, bot_rgb
+            blended = tuple(int(c1[i] + (c2[i] - c1[i]) * local_t) for i in range(3))
+            color = self._rgb_to_hex(blended)
+            self.bg_canvas.create_line(0, y, w, y, fill=color)
+
+        self.bg_canvas.place(x=0, y=0, width=w, height=h)
+        tk.Misc.lower(self.bg_canvas)
+
+    def _load_jokes(self):
+        """Read setup and punchline pairs separated by '?' from the joke file."""
+        jokes = []
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as file:
+                for line in file:
+                    line = line.strip()
+                    # Split only on the first '?' so punchlines with punctuation stay intact
+                    if "?" in line:
+                        setup, punchline = line.split("?", 1)
+                        jokes.append((setup.strip() + "?", punchline.strip()))
+        except FileNotFoundError:
+            # Warn the user clearly instead of crashing if the text file is missing
+            messagebox.showwarning(
+                "Joke File Missing",
+                "Could not find randomJokes.txt. Place it next to AlexaJoke.py to load your jokes.",
+            )
+        return jokes
+
+    def _cancel_animation(self):
+        """Stop any running punchline typewriter timer."""
+        # Cancel pending after() callbacks to avoid overlapping animations or stale updates
+        if self.typewriter_id is not None:
+            try:
+                self.root.after_cancel(self.typewriter_id)
+            except tk.TclError:
+                pass
+            self.typewriter_id = None
+
+    def _draw_joke(self):
+        """Draw from a shuffled list so jokes don't immediately repeat."""
+        # Refill and reshuffle the deck once all jokes from the current cycle have been shown
+        if not self.joke_deck:
+            self.joke_deck = list(self.jokes)
+            random.shuffle(self.joke_deck)
+            # Push the last shown joke to the back if it lands first after reshuffling
+            if self.current_joke in self.joke_deck and len(self.joke_deck) > 1:
+                self.joke_deck.remove(self.current_joke)
+                self.joke_deck.append(self.current_joke)
+        return self.joke_deck.pop(0)
+
+    def _animate_punchline(self):
+        """Reveal the punchline character-by-character (inspired by senior's script)."""
+        # Slice progressively up to punchline_index every 28ms for a typewriter effect
+        if self.punchline_index <= len(self.punchline_text):
+            self.punchline_label.config(
+                text=self.punchline_text[: self.punchline_index],
+                fg=self.PUNCHLINE_TYPING_FG,
+            )
+            self.punchline_index += 1
+            self.typewriter_id = self.root.after(28, self._animate_punchline)
+        else:
+            self.typewriter_id = None
+            self.punchline_label.config(fg=self.PUNCHLINE_DONE_FG)
+            self.status_label.config(text="Punchline delivered!", fg=self.ACCENT_LAVENDER)
