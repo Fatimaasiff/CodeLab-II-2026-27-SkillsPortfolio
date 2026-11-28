@@ -2,6 +2,61 @@ import os
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+# Window icon (title bar + taskbar) stored inside the code as a base64 PNG, so no extra file is needed.
+# To change the icon: replace everything between the triple quotes with your own base64 PNG text.
+ICON_DATA = """
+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
+"""
+
 DARK = "#0C2C47"
 MID = "#2D5652"
 LIGHT = "#97D3CD"
@@ -90,7 +145,6 @@ def save_students(path, students):
 
 
 def validate_form(v, students, ignore_code=None):
-    """Return (Student, None) or (None, error message)."""
     name = v["name"].strip()
     if not name:
         return None, "Please enter the student's name."
@@ -115,6 +169,8 @@ def validate_form(v, students, ignore_code=None):
             return None, f"{label} must be between 0 and {hi}."
         marks.append(m)
     return Student(code, name, *marks), None
+
+
 def make_entry(parent, var, width=30):
     """Styled text box."""
     return tk.Entry(parent, textvariable=var, width=width, bg=PALE, fg=INK,
@@ -126,7 +182,6 @@ ALL_COLS = ("name", "code", "coursework", "exam", "total", "pct", "grade")
 
 
 def make_button(parent, text, command, style="primary"):
-    """Flat button. style can be 'primary', 'ghost' or 'danger'."""
     palette = {
         "primary": (DARK, WHITE, MID),
         "ghost": (SOFT, DARK, LIGHT),
@@ -140,6 +195,8 @@ def make_button(parent, text, command, style="primary"):
     btn.bind("<Enter>", lambda e: btn.config(bg=hover))
     btn.bind("<Leave>", lambda e: btn.config(bg=bg))
     return btn
+
+
 HEADINGS = {"name": "Student name", "code": "Student no.", "coursework": "Coursework",
             "exam": "Exam", "total": "Total", "pct": "Overall %", "grade": "Grade"}
 
@@ -167,7 +224,6 @@ def make_tree(parent, cols=("name", "code", "coursework", "exam", "total", "pct"
 
 
 def fill_tree(tree, rows):
-    """Put students into the table, matching whichever columns it has."""
     tree.delete(*tree.get_children())
     for i, s in enumerate(rows):
         values = {"name": s.name, "code": s.code, "coursework": s.coursework,
@@ -191,6 +247,7 @@ def draw_logo(parent, size=44):
     c.create_oval(2, 2, size - 2, size - 2, fill=YELLOW, outline="")
     c.create_text(size / 2, size / 2, text="S", fill=DARK, font=(SERIF, 18, "bold"))
     return c
+
 
 class Picker(tk.Frame):
     """Searchable list of students (search by name or number)."""
@@ -237,6 +294,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Student Manager")
+        self.set_window_icon()
         self.geometry("1280x800")
         self.minsize(1100, 700)
         self.configure(bg=BG)
@@ -251,6 +309,14 @@ class App(tk.Tk):
         self._style()
         self._build()
         self.navigate("show_all")
+
+    def set_window_icon(self):
+        # Build the icon from the base64 text above and apply it to every window of the app
+        try:
+            self.icon = tk.PhotoImage(data="".join(ICON_DATA.split()))
+            self.iconphoto(True, self.icon)
+        except tk.TclError as err:
+            print(f"Could not set the window icon: {err}")
 
     def by_code(self, code):
         return next((s for s in self.students if s.code == code), None)
@@ -531,3 +597,231 @@ class App(tk.Tk):
             self.summary_bar(holder, rows).pack(fill="x", pady=(14, 0))
         cb.bind("<<ComboboxSelected>>", apply)
         apply()
+
+    def show_charts(self):
+        self.header("Charts & analytics", "Visual breakdown of grade counts and student percentages")
+        p = self.panel()
+        if not self.students:
+            tk.Label(p, text="No student records available to plot.", bg=WHITE, fg=MUTED,
+                     font=(FONT, 12)).pack(pady=40)
+            return
+
+        p.columnconfigure(0, weight=5, uniform="g")
+        p.columnconfigure(1, weight=6, uniform="g")
+        p.rowconfigure(0, weight=1)
+
+        left_box = tk.Frame(p, bg=PALE, highlightbackground=SOFT, highlightthickness=1)
+        left_box.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        tk.Label(left_box, text="GRADE DISTRIBUTION", bg=PALE, fg=MUTED,
+                 font=(FONT, 9, "bold")).pack(anchor="w", padx=16, pady=(14, 4))
+        grade_canvas = tk.Canvas(left_box, bg=PALE, highlightthickness=0)
+        grade_canvas.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+
+        right_box = tk.Frame(p, bg=PALE, highlightbackground=SOFT, highlightthickness=1)
+        right_box.grid(row=0, column=1, sticky="nsew", padx=(12, 0))
+        tk.Label(right_box, text="STUDENT OVERALL PERCENTAGES", bg=PALE, fg=MUTED,
+                 font=(FONT, 9, "bold")).pack(anchor="w", padx=16, pady=(14, 4))
+        pct_canvas = tk.Canvas(right_box, bg=PALE, highlightthickness=0)
+        pct_canvas.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+
+        grades = ("A", "B", "C", "D", "F")
+        grade_colors = {"A": MID, "B": LIGHT, "C": YELLOW, "D": SOFT, "F": DANGER}
+        counts = {g: sum(1 for s in self.students if s.grade == g) for g in grades}
+        max_c = max(max(counts.values()), 1)
+        total_n = len(self.students)
+
+        def draw_grades(_e=None):
+            grade_canvas.delete("all")
+            w = max(grade_canvas.winfo_width(), 220)
+            h = max(grade_canvas.winfo_height(), 220)
+            pad_l, pad_r, pad_t, pad_b = 34, 16, 26, 36
+            plot_w = max(w - pad_l - pad_r, 60)
+            plot_h = max(h - pad_t - pad_b, 60)
+            base_y = pad_t + plot_h
+
+            grade_canvas.create_line(pad_l, base_y, w - pad_r, base_y, fill=MUTED)
+            slot_w = plot_w / len(grades)
+            bar_w = min(max(slot_w * 0.55, 18), 54)
+
+            for idx, g in enumerate(grades):
+                cnt = counts[g]
+                share = (cnt / total_n) * 100
+                bar_h = (cnt / max_c) * (plot_h - 14)
+                cx = pad_l + (idx + 0.5) * slot_w
+                x0 = cx - bar_w / 2
+                x1 = cx + bar_w / 2
+                y0 = base_y - bar_h
+
+                grade_canvas.create_rectangle(x0, y0, x1, base_y,
+                                              fill=grade_colors[g], outline=DARK)
+                grade_canvas.create_text(cx, max(y0 - 11, pad_t - 6),
+                                         text=f"{cnt} ({share:.0f}%)",
+                                         fill=INK, font=(FONT, 8, "bold"))
+                grade_canvas.create_text(cx, base_y + 15, text=g,
+                                         fill=DARK, font=(FONT, 10, "bold"))
+
+        ordered = sorted(self.students, key=lambda s: s.percentage, reverse=True)
+
+        def draw_percentages(_e=None):
+            pct_canvas.delete("all")
+            w = max(pct_canvas.winfo_width(), 240)
+            h = max(pct_canvas.winfo_height(), 220)
+            name_w = 115
+            right_margin = 46
+            top_pad = 14
+            bottom_pad = 24
+            bar_area_w = max(w - name_w - right_margin, 60)
+            avail_h = max(h - top_pad - bottom_pad, 40)
+            row_h = avail_h / max(len(ordered), 1)
+            bar_h = min(max(row_h * 0.62, 10), 26)
+
+            # 40% pass mark guide line
+            pass_x = name_w + (40.0 / 100.0) * bar_area_w
+            pct_canvas.create_line(pass_x, top_pad - 6, pass_x, h - bottom_pad,
+                                   fill=MUTED, dash=(3, 3))
+            pct_canvas.create_text(pass_x, h - 10, text="40% pass",
+                                   fill=MUTED, font=(FONT, 8))
+
+            for idx, s in enumerate(ordered):
+                cy = top_pad + (idx + 0.5) * row_h
+                y0 = cy - bar_h / 2
+                y1 = cy + bar_h / 2
+                fill_w = max((min(s.percentage, 100.0) / 100.0) * bar_area_w, 2)
+                color = DANGER if s.grade == "F" else (MID if s.percentage >= 70 else LIGHT)
+
+                label = s.name if len(s.name) <= 15 else s.name[:14] + "…"
+                pct_canvas.create_text(name_w - 8, cy, text=label, anchor="e",
+                                       fill=INK, font=(FONT, 9))
+                pct_canvas.create_rectangle(name_w, y0, name_w + bar_area_w, y1,
+                                            fill=WHITE, outline=SOFT)
+                pct_canvas.create_rectangle(name_w, y0, name_w + fill_w, y1,
+                                            fill=color, outline="")
+                pct_canvas.create_text(name_w + bar_area_w + 6, cy,
+                                       text=f"{s.percentage:.1f}%", anchor="w",
+                                       fill=DARK, font=(FONT, 8, "bold"))
+
+        grade_canvas.bind("<Configure>", draw_grades)
+        pct_canvas.bind("<Configure>", draw_percentages)
+
+    def build_form(self, parent):
+        form = tk.Frame(parent, bg=WHITE)
+        vars_ = {k: tk.StringVar() for k in ("name", "code", "c1", "c2", "c3", "exam")}
+        fields = [("Student name", "name", 0, 0, 2), ("Student number (1000-9999)", "code", 1, 0, 2),
+                  ("Course mark 1 (/20)", "c1", 2, 0, 1), ("Course mark 2 (/20)", "c2", 2, 1, 1),
+                  ("Course mark 3 (/20)", "c3", 3, 0, 1), ("Exam mark (/100)", "exam", 3, 1, 1)]
+        for label, key, r, c, span in fields:
+            f = tk.Frame(form, bg=WHITE)
+            f.grid(row=r, column=c, columnspan=span, sticky="ew", padx=(0, 14), pady=7)
+            tk.Label(f, text=label, bg=WHITE, fg=MUTED, font=(FONT, 9, "bold")).pack(anchor="w")
+            make_entry(f, vars_[key], 30 if span == 2 else 14).pack(fill="x", ipady=7, pady=(4, 0))
+        form.columnconfigure(0, weight=1)
+        form.columnconfigure(1, weight=1)
+        msg = tk.Label(form, text="", bg=WHITE, font=(FONT, 10), anchor="w")
+        msg.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        form.vars, form.msg = vars_, msg
+        return form
+
+    @staticmethod
+    def form_values(form):
+        return {k: v.get() for k, v in form.vars.items()}
+
+    @staticmethod
+    def form_message(form, text, ok=False):
+        form.msg.config(text=text, fg=OK if ok else DANGER)
+
+    def show_add(self):
+        self.header("Add a student", "Create a new record. It is saved to studentMarks.txt immediately")
+        p = self.panel()
+        form = self.build_form(p)
+        form.pack(anchor="nw", fill="x", ipadx=0)
+        form.config(width=520)
+
+        def add():
+            s, err = validate_form(self.form_values(form), self.students)
+            if err:
+                return self.form_message(form, err)
+            self.students.append(s)
+            self.persist()
+            self.refresh_kpis()
+            for v in form.vars.values():
+                v.set("")
+            self.form_message(form, f"Added {s.name} ({s.code}) - {s.percentage:.1f}%, grade {s.grade}.", True)
+
+        btns = tk.Frame(p, bg=WHITE)
+        btns.pack(anchor="w", pady=(16, 0))
+        make_button(btns, "Add student", add).pack(side="left")
+        make_button(btns, "Clear", lambda: [v.set("") for v in form.vars.values()], "ghost"
+                    ).pack(side="left", padx=10)
+
+    def show_delete(self):
+        self.header("Delete a student", "Select a student by name or number, then remove the record")
+        p = self.panel()
+        info = tk.Label(p, text="No student selected", bg=WHITE, fg=MUTED, font=(FONT, 11))
+        picker = Picker(p, self, on_select=lambda s: info.config(
+            text=f"Selected: {s.name} ({s.code})" if s else "No student selected"),
+            cols=ALL_COLS, height=12)
+        picker.pack(fill="both", expand=True)
+        bottom = tk.Frame(p, bg=WHITE)
+        bottom.pack(fill="x", pady=(14, 0))
+        info.pack(in_=bottom, side="left")
+
+        def delete():
+            s = picker.selected()
+            if not s:
+                return messagebox.showinfo("Delete", "Please select a student first.")
+            if messagebox.askyesno("Confirm delete", f"Permanently delete {s.name} ({s.code})?"):
+                self.students.remove(s)
+                self.persist()
+                self.refresh_kpis()
+                picker.refresh()
+                info.config(text=f"Deleted {s.name}.")
+        make_button(bottom, "Delete selected", delete, "danger").pack(side="right")
+
+    def show_update(self):
+        self.header("Update a student", "Select a student, edit any field and save the changes")
+        p = self.panel()
+        p.columnconfigure(0, weight=5, uniform="c")
+        p.columnconfigure(1, weight=6, uniform="c")
+        p.rowconfigure(0, weight=1)
+        state = {"student": None}
+        right = tk.Frame(p, bg=WHITE)
+        right.grid(row=0, column=1, sticky="nsew", padx=(24, 0))
+        form = self.build_form(right)
+        form.pack(fill="x")
+
+        def pick(s):
+            state["student"] = s
+            if s:
+                for k, v in zip(("name", "code", "c1", "c2", "c3", "exam"),
+                                (s.name, s.code, s.c1, s.c2, s.c3, s.exam)):
+                    form.vars[k].set(str(v))
+                self.form_message(form, f"Editing {s.name}", True)
+
+        picker = Picker(p, self, on_select=pick, cols=("name", "code", "pct", "grade"), height=14)
+        picker.grid(row=0, column=0, sticky="nsew")
+
+        def save():
+            old = state["student"]
+            if not old:
+                return self.form_message(form, "Select a student from the list first.")
+            new, err = validate_form(self.form_values(form), self.students, ignore_code=old.code)
+            if err:
+                return self.form_message(form, err)
+            self.students[self.students.index(old)] = new
+            state["student"] = new
+            self.persist()
+            self.refresh_kpis()
+            picker.refresh(keep=new.code)
+            self.form_message(form, f"Saved changes for {new.name}.", True)
+        make_button(right, "Save changes", save).pack(anchor="w", pady=(16, 0))
+
+
+if __name__ == "__main__":
+    # Windows: give the app its own ID so the taskbar shows our icon instead of Python's
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("fatima.studentmanager.dashboard")
+    except Exception:
+        pass
+
+    App().mainloop()
