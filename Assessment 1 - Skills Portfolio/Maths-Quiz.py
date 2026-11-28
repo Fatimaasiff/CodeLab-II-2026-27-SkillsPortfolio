@@ -198,9 +198,10 @@ class StatsStore:
         self.data["best_scores"][level] = max(prev_best, score)
         self.save()
         return is_new_best
-    class MathsQuiz:
+    
+class MathsQuiz:
     # Main Tkinter GUI controller managing screens,timers,scoring, and user interactions.    
-     def __init__(self, root):
+    def __init__(self, root):
         self.root = root
         self.root.title("Maths Quiz")
         self.root.configure(bg=BG_DARK)
@@ -613,3 +614,284 @@ class StatsStore:
         )
         self.streak_label.config(text="Streak: 0")
         self.feedback_job = self.root.after(1300, self.displayProblem)
+        
+    def submit_answer(self):
+        # Validate integer input, award points on attempt 1 or 2, or reveal answer
+        if str(self.submit_btn["state"]) == "disabled":
+            return
+        raw = self.answer_entry.get().strip()
+        try:
+            guess = int(raw)
+        except ValueError:
+            self.feedback_label.config(text="Please enter a whole number.", fg=ACCENT_GOLD)
+            return
+
+        if guess == self.current_answer:
+            for job_attr in ("timer_job", "feedback_job"):
+                job = getattr(self, job_attr, None)
+                if job is not None:
+                    try:
+                        self.root.after_cancel(job)
+                    except tk.TclError:
+                        pass
+                    setattr(self, job_attr, None)
+            pts = POINTS_FIRST_TRY if self.attempt == 1 else POINTS_SECOND_TRY
+            self.score += pts
+            self.streak += 1
+            self.session_best_streak = max(self.session_best_streak, self.streak)
+            self.correct_this_game += 1
+            self.questions_answered_this_game += 1
+            self.questions.append({
+                "num": self.question_number,
+                "expression": f"{self.current_a} {self.current_operation} {self.current_b}",
+                "user_answer": guess,
+                "correct_answer": self.current_answer,
+                "points": pts,
+                "status": "Correct",
+            })
+            self.submit_btn.config(state="disabled")
+            self.answer_entry.config(state="disabled")
+            self.feedback_label.config(text=f"Correct! +{pts} pts", fg=ACCENT_GREEN)
+            self.score_label.config(text=f"Score: {self.score}")
+            self.streak_label.config(text=f"Streak: {self.streak}")
+            self.feedback_job = self.root.after(1000, self.displayProblem)
+        elif self.attempt == 1:
+            if self.timer_job is not None:
+                try:
+                    self.root.after_cancel(self.timer_job)
+                except tk.TclError:
+                    pass
+                self.timer_job = None
+            self.attempt = 2
+            self.streak = 0
+            self.progress_label.config(
+                text=f"Question {self.question_number} of {NUM_QUESTIONS}  •  Attempt 2 of 2"
+            )
+            self.feedback_label.config(text="Not quite — try one more time!", fg=ACCENT_GOLD)
+            self.streak_label.config(text="Streak: 0")
+            messagebox.showwarning(
+                "Wrong Answer",
+                f"{guess} is not quite right.\nYou have 1 attempt left on this question!",
+            )
+            self.answer_entry.delete(0, tk.END)
+            self.answer_entry.focus_set()
+            if self.timed_mode and self.level is not None and self.time_left > 0:
+                self.timer_job = self.root.after(1000, self.tick_timer)
+        else:
+            for job_attr in ("timer_job", "feedback_job"):
+                job = getattr(self, job_attr, None)
+                if job is not None:
+                    try:
+                        self.root.after_cancel(job)
+                    except tk.TclError:
+                        pass
+                    setattr(self, job_attr, None)
+            self.streak = 0
+            self.questions_answered_this_game += 1
+            self.questions.append({
+                "num": self.question_number,
+                "expression": f"{self.current_a} {self.current_operation} {self.current_b}",
+                "user_answer": guess,
+                "correct_answer": self.current_answer,
+                "points": 0,
+                "status": "Incorrect",
+            })
+            self.submit_btn.config(state="disabled")
+            self.answer_entry.config(state="disabled")
+            self.feedback_label.config(
+                text=f"Incorrect. The answer was {self.current_answer}.", fg=ACCENT_ROSE
+            )
+            self.streak_label.config(text="Streak: 0")
+            messagebox.showerror(
+                "Incorrect Answer",
+                f"Wrong answer ({guess}).\n"
+                f"The correct answer for {self.current_a} {self.current_operation} {self.current_b} is {self.current_answer}.",
+            )
+            self.feedback_job = self.root.after(400, self.displayProblem)
+
+    def finish_quiz(self):
+        # Stop timers, save session stats, and open the results screen
+        for job_attr in ("timer_job", "feedback_job"):
+            job = getattr(self, job_attr, None)
+            if job is not None:
+                try:
+                    self.root.after_cancel(job)
+                except tk.TclError:
+                    pass
+                setattr(self, job_attr, None)
+        self.is_new_best = self.stats.record_game(
+            self.level,
+            self.score,
+            self.questions_answered_this_game,
+            self.correct_this_game,
+            self.session_best_streak,
+        )
+        self.show_results_screen()
+
+    def _draw_grade_ring(self, parent, grade, ring_colour):
+        # Draw the circular grade indicator with a one-time eased sweep arc
+        size = 156
+        canvas = tk.Canvas(
+            parent, width=size, height=size, bg=CARD_BG, highlightthickness=0, bd=0
+        )
+        canvas.pack(pady=(8, 12))
+        pad = 14
+
+        canvas.create_oval(
+            pad, pad, size - pad, size - pad,
+            outline=CARD_SURFACE, width=11
+        )
+
+        canvas.create_text(
+            size // 2, size // 2,
+            text=grade, fill=ring_colour, font=(FONT, 40, "bold")
+        )
+
+        # Sweep once from top (90 deg) according to score/grade percentage, then stop
+        pct = max(0.0, min(1.0, self.score / MAX_SCORE))
+        if pct > 0:
+            max_sweep = -350.0 if pct >= 0.999 else -358.0 * pct
+            arc_col = ACCENT_GREEN_BRIGHT if grade in ("A+", "A") else ring_colour
+            arc_id = canvas.create_arc(
+                pad, pad, size - pad, size - pad,
+                start=90, extent=0,
+                style="arc", outline=arc_col, width=11
+            )
+            steps = 24
+
+            def sweep_once(step=1):
+                if not canvas.winfo_exists():
+                    return
+                t = min(1.0, step / steps)
+                eased = 1.0 - ((1.0 - t) ** 3)
+                canvas.itemconfigure(arc_id, extent=max_sweep * eased)
+                if step < steps:
+                    self.ring_job = self.root.after(16, lambda s=step + 1: sweep_once(s))
+                else:
+                    self.ring_job = None
+
+            self.ring_job = self.root.after(15, lambda: sweep_once(1))
+
+    def show_results_screen(self):
+        # Display final score, grade badge, personal best tag, and action buttons
+        self.clear_screen()
+        self.apply_background()
+
+        grade = getGrade(self.score)
+        ring_col = GRADE_RING_COLOURS.get(grade, ACCENT_GREEN)
+        msg = GRADE_MESSAGES.get(grade, "")
+
+        card = self.make_card(540, 565)
+
+        tk.Label(
+            card, text="Quiz Complete!", bg=CARD_BG, fg=ACCENT_SKY,
+            font=(FONT, 26, "bold")
+        ).pack(pady=(24, 2))
+
+        self._draw_grade_ring(card, grade, ring_col)
+
+        tk.Label(
+            card, text=f"{self.score} / {MAX_SCORE}", bg=CARD_BG, fg=ring_col,
+            font=(FONT, 25, "bold")
+        ).pack()
+
+        tk.Label(
+            card, text=msg, bg=CARD_BG, fg=ACCENT_GREEN_BRIGHT if grade in ("A+", "A") else ring_col,
+            font=(FONT, 12, "bold")
+        ).pack(pady=(2, 10))
+
+        if self.is_new_best:
+            tk.Label(
+                card,
+                text="NEW PERSONAL BEST!",
+                bg=ACCENT_GOLD,
+                fg=BG_DARK,
+                font=(FONT, 9, "bold"),
+                padx=12,
+                pady=4,
+            ).pack(pady=(0, 10))
+
+        mode_text = f"{self.level}  •  Timed" if self.timed_mode else f"{self.level}"
+        stats_line = (
+            f"{self.correct_this_game} / {NUM_QUESTIONS} correct   •   "
+            f"Best streak {self.session_best_streak}   •   {mode_text}"
+        )
+        tk.Label(
+            card, text=stats_line, bg=CARD_BG, fg=ACCENT_CYAN, font=(FONT, 9, "bold")
+        ).pack(pady=(2, 8))
+
+        tk.Label(
+            card, text="Would you like to play again?", bg=CARD_BG, fg=ACCENT_LAVENDER,
+            font=(FONT, 10, "bold")
+        ).pack(pady=(2, 14))
+
+        row = tk.Frame(card, bg=CARD_BG)
+        row.pack(pady=(0, 20))
+
+        tk.Button(
+            row, text="Review answers", command=self.open_review_window,
+            bg=BTN_DARK, activebackground=BTN_DARK_HOVER, fg=ACCENT_SKY,
+            activeforeground=TEXT_WHITE, font=(FONT, 10, "bold"),
+            relief="flat", bd=0, cursor="hand2", padx=18, pady=10
+        ).pack(side="left", padx=6)
+
+        tk.Button(
+            row, text="Play again", command=lambda l=self.level: self.start_quiz(l),
+            bg=ACCENT_PURPLE, activebackground=ACCENT_PURPLE_HOVER, fg=TEXT_WHITE,
+            activeforeground=TEXT_WHITE, font=(FONT, 10, "bold"),
+            relief="flat", bd=0, cursor="hand2", padx=22, pady=10
+        ).pack(side="left", padx=6)
+
+        tk.Button(
+            row, text="Quit", command=self.show_menu,
+            bg=BTN_DARK, activebackground=BTN_DARK_HOVER, fg=ACCENT_ROSE,
+            activeforeground=TEXT_WHITE, font=(FONT, 10, "bold"),
+            relief="flat", bd=0, cursor="hand2", padx=22, pady=10
+        ).pack(side="left", padx=6)
+
+    def open_review_window(self):
+        # Open a separate popup window showing each question and its result
+        win = tk.Toplevel(self.root)
+        win.title("Answer Review")
+        win.configure(bg=CARD_BG)
+        win.geometry("500x440")
+        win.transient(self.root)
+
+        tk.Label(
+            win, text="Question Breakdown", bg=CARD_BG, fg=ACCENT_SKY,
+            font=(FONT, 16, "bold")
+        ).pack(pady=(16, 10))
+
+        box = tk.Frame(win, bg=CARD_SURFACE, padx=14, pady=10)
+        box.pack(fill="both", expand=True, padx=20, pady=(0, 14))
+
+        for item in self.questions:
+            ok = item["status"] == "Correct"
+            col = ACCENT_GREEN_BRIGHT if ok else ACCENT_ROSE
+            txt = (
+                f"Q{item['num']}: {item['expression']} = {item['correct_answer']}  |  "
+                f"You: {item['user_answer']}  (+{item['points']} pts)"
+            )
+            tk.Label(
+                box, text=txt, bg=CARD_SURFACE, fg=col, font=(FONT, 9, "bold"), anchor="w"
+            ).pack(fill="x", pady=2)
+
+        tk.Button(
+            win, text="Close", command=win.destroy,
+            bg=ACCENT_PURPLE, activebackground=ACCENT_PURPLE_HOVER, fg=TEXT_WHITE,
+            activeforeground=TEXT_WHITE, font=(FONT, 10, "bold"),
+            relief="flat", bd=0, cursor="hand2", padx=20, pady=8
+        ).pack(pady=(0, 16))
+
+
+def main():
+    # Start the Tkinter root window and event loop
+    root = tk.Tk()
+    MathsQuiz(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+    
+    
