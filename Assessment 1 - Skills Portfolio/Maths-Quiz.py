@@ -12,13 +12,13 @@ except ImportError:
     ImageTk = None
     ImageOps = None
 
-# Core quiz scoring and question settings 
+# Core quiz scoring and question settings
 NUM_QUESTIONS = 10
 POINTS_FIRST_TRY = 10
 POINTS_SECOND_TRY = 5
 MAX_SCORE = NUM_QUESTIONS * POINTS_FIRST_TRY
 
-# Number ranges for each difiiculty level 
+# Number ranges for each difficulty level
 DIFFICULTY_RANGES = {
     "Easy": (1, 9),
     "Moderate": (10, 99),
@@ -26,7 +26,7 @@ DIFFICULTY_RANGES = {
 }
 LEVELS = list(DIFFICULTY_RANGES)
 
-# Countdown limit(in seconds) for each difficulty level in timed mode
+# Countdown limit (in seconds) for each difficulty level in timed mode
 TIME_LIMITS = {"Easy": 15, "Moderate": 30, "Advanced": 60}
 
 # Percentage cutoffs mapped to letter grades for final score
@@ -38,9 +38,57 @@ GRADE_BANDS = [
     (50, "D"),
     (0, "F"),
 ]
-#resolve paths relative to this file so running from another working directory still works
+# Resolve paths relative to this file so running from another working directory still works
 BASE_DIR = Path(__file__).parent
 STATS_FILE = BASE_DIR / "quiz_stats.json"
+# Window icon (title bar + taskbar) stored inside the code as a base64 PNG, so no extra file is needed.
+# To change the icon: replace everything between the triple quotes with your own base64 PNG text.
+ICON_DATA = """
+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
+"""
 BG_IMAGE_CANDIDATES = [
     BASE_DIR / "background.png",
     BASE_DIR / "background.jpg",
@@ -121,7 +169,7 @@ def getGrade(score):
 
 
 def find_background_image():
-     # Check known file names/folders first, then fall back to any file named "background" in the base or resources folder
+    # Check known file names/folders first, then fall back to any file named "background" in the base or resources folder
     for candidate in BG_IMAGE_CANDIDATES:
         if candidate.exists():
             return candidate
@@ -138,7 +186,7 @@ def find_background_image():
 
 
 class StatsStore:
-    # Handles loading,saving and updating quiz statistics in a JSON file.
+    # Handles loading, saving and updating quiz statistics in a JSON file.
     def __init__(self, path):
         self.path = Path(path)
         self.data = self.defaultData()
@@ -155,7 +203,7 @@ class StatsStore:
         }
 
     def load(self):
-        # Merge saved data with defaults to ensure all keys exist,even if the file is missing or corrupted.
+        # Merge saved data with defaults to ensure all keys exist, even if the file is missing or corrupted.
         try:
             if self.path.exists():
                 with self.path.open("r", encoding="utf-8") as f:
@@ -198,16 +246,20 @@ class StatsStore:
         self.data["best_scores"][level] = max(prev_best, score)
         self.save()
         return is_new_best
-    
+
+
 class MathsQuiz:
-    # Main Tkinter GUI controller managing screens,timers,scoring, and user interactions.    
+    # Main Tkinter GUI controller managing screens, timers, scoring, and user interactions.
     def __init__(self, root):
         self.root = root
-        self.root.title("Maths Quiz")
+        self.root.title("Maths Quiz: Mission")
+
+        self.set_window_icon()
+
         self.root.configure(bg=BG_DARK)
         self.root.minsize(780, 620)
-        
-# Try to maximize the window on startup, but fall back to a fixed size if the platform doesn't support it.
+
+        # Try to maximize the window on startup, but fall back to a fixed size if the platform doesn't support it.
         try:
             self.root.state("zoomed")
         except tk.TclError:
@@ -247,6 +299,14 @@ class MathsQuiz:
 
         self.root.update_idletasks()
         self.show_menu()
+
+    def set_window_icon(self):
+        # Build the icon from the base64 text above and apply it to every window of the app
+        try:
+            self.icon = tk.PhotoImage(data="".join(ICON_DATA.split()))
+            self.root.iconphoto(True, self.icon)
+        except tk.TclError as err:
+            print(f"Could not set the window icon: {err}")
 
     def on_resize(self, event):
         # Only resize the background when the main window itself changes size
@@ -614,7 +674,7 @@ class MathsQuiz:
         )
         self.streak_label.config(text="Streak: 0")
         self.feedback_job = self.root.after(1300, self.displayProblem)
-        
+
     def submit_answer(self):
         # Validate integer input, award points on attempt 1 or 2, or reveal answer
         if str(self.submit_btn["state"]) == "disabled":
@@ -885,6 +945,13 @@ class MathsQuiz:
 
 
 def main():
+    # Windows: give the app its own ID so the taskbar shows our icon instead of Python's
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("fatima.mathsquiz.mission")
+    except Exception:
+        pass
+
     # Start the Tkinter root window and event loop
     root = tk.Tk()
     MathsQuiz(root)
@@ -893,5 +960,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
-    
