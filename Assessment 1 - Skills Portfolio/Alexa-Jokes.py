@@ -4,7 +4,6 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 
-
 class AlexaJokeApp:
    
 
@@ -192,3 +191,189 @@ class AlexaJokeApp:
             self.typewriter_id = None
             self.punchline_label.config(fg=self.PUNCHLINE_DONE_FG)
             self.status_label.config(text="Punchline delivered!", fg=self.ACCENT_LAVENDER)
+    def tell_joke(self):
+        # Stop any active typing effect before displaying a fresh setup
+        self._cancel_animation()
+
+        # Handle empty joke lists gracefully and keep punchline reveal disabled
+        if not self.jokes:
+            self.setup_label.config(
+                text="// NO JOKES LOADED //",
+                fg=self.ACCENT_ROSE,
+            )
+            self.punchline_label.config(text="Add randomJokes.txt and try again.")
+            self.status_label.config(text="Waiting for joke file", fg=self.ACCENT_ROSE)
+            self.punchline_button.config(state=tk.DISABLED)
+            return
+
+        # Display the setup first and hide the previous punchline until requested
+        self.current_joke = self._draw_joke()
+        self.setup_label.config(text=self.current_joke[0], fg=self.TEXT_WHITE)
+        self.punchline_label.config(text="", fg=self.PUNCHLINE_TYPING_FG)
+        self.status_label.config(
+            text="Joke ready — click Show Punchline",
+            fg=self.ACCENT_LAVENDER,
+        )
+        self.punchline_button.config(state=tk.NORMAL)
+
+    def show_punchline(self):
+        """Animate the current joke's punchline."""
+        if not self.current_joke:
+            return
+        # Reset punchline state and lock the button while animating
+        self._cancel_animation()
+        self.punchline_text = self.current_joke[1]
+        self.punchline_index = 0
+        self.punchline_label.config(text="", fg=self.PUNCHLINE_TYPING_FG)
+        self.punchline_button.config(state=tk.DISABLED)
+        self.status_label.config(text="Decrypting punchline...", fg=self.ACCENT_CYAN)
+        self._animate_punchline()
+
+    def quit_app(self):
+        """Clean up timers and exit cleanly."""
+        # Make sure no background timer fires while the window closes
+        self._cancel_animation()
+        self.root.destroy()
+
+    def _make_button(self, parent, text, command, bg, hover_bg, fg=None):
+        """Create a tidy button with hover and press feedback."""
+        text_color = fg if fg else self.TEXT_WHITE
+        btn = tk.Button(
+            parent,
+            text=text,
+            command=command,
+            font=(self.FONT_MAIN, 10, "bold"),
+            bg=bg,
+            fg=text_color,
+            activebackground=hover_bg,
+            activeforeground=self.TEXT_WHITE,
+            relief="flat",
+            bd=0,
+            padx=16,
+            pady=9,
+            cursor="hand2",
+        )
+        # Bind mouse events for smooth hover highlight and sunken click feedback
+        btn.bind("<Enter>", lambda e, b=btn, h=hover_bg: b.configure(bg=h))
+        btn.bind("<Leave>", lambda e, b=btn, c=bg: b.configure(bg=c))
+        btn.bind("<ButtonPress-1>", lambda e, b=btn: b.configure(relief="sunken"))
+        btn.bind("<ButtonRelease-1>", lambda e, b=btn: b.configure(relief="flat"))
+        return btn
+
+    def _build_ui(self):
+        """Build a clean, uncluttered interface with a subtle terminal touch."""
+        self._draw_pink_brown_background()
+
+        # Outer card frame holding the header, joke display area, status, and buttons
+        main_card = tk.Frame(
+            self.root,
+            bg=self.PANEL_BG,
+            highlightbackground=self.BORDER_COLOR,
+            highlightthickness=2,
+        )
+        main_card.place(relx=0.5, rely=0.5, anchor="center", width=620, height=400)
+        main_card.pack_propagate(False)
+
+        # Top banner with app title and protocol tag
+        header = tk.Frame(main_card, bg=self.SURFACE_BG, height=70)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+
+        tk.Label(
+            header,
+            text="ALEXA JOKE ASSISTANT",
+            font=(self.FONT_MAIN, 19, "bold"),
+            fg=self.TEXT_WHITE,
+            bg=self.SURFACE_BG,
+        ).pack(pady=(10, 0))
+
+        tk.Label(
+            header,
+            text="[ JOKE PROTOCOL READY ]",
+            font=(self.FONT_MONO, 9, "bold"),
+            fg=self.ACCENT_MAGENTA,
+            bg=self.SURFACE_BG,
+        ).pack()
+
+        # Central card area where the joke setup and animated punchline appear
+        joke_box = tk.Frame(
+            main_card,
+            bg=self.SURFACE_BG,
+            highlightbackground=self.BORDER_COLOR,
+            highlightthickness=1,
+        )
+        joke_box.pack(fill="both", expand=True, padx=24, pady=(16, 10))
+
+        self.setup_label = tk.Label(
+            joke_box,
+            text="// PRESS 'TELL ME A JOKE' TO BEGIN //",
+            font=(self.FONT_MONO, 13, "bold"),
+            fg=self.ACCENT_LAVENDER,
+            bg=self.SURFACE_BG,
+            wraplength=530,
+            justify="center",
+        )
+        self.setup_label.pack(padx=18, pady=(20, 8), expand=True)
+
+        self.punchline_label = tk.Label(
+            joke_box,
+            text="",
+            font=(self.FONT_MAIN, 12, "bold"),
+            fg=self.PUNCHLINE_TYPING_FG,
+            bg=self.SURFACE_BG,
+            wraplength=530,
+            justify="center",
+        )
+        self.punchline_label.pack(padx=18, pady=(4, 18))
+
+        # Status line giving quick feedback on joke loading and animation progress
+        self.status_label = tk.Label(
+            main_card,
+            text="Ready",
+            font=(self.FONT_MAIN, 9, "italic"),
+            fg=self.TEXT_MUTED,
+            bg=self.PANEL_BG,
+        )
+        self.status_label.pack(pady=(0, 8))
+
+        # Action buttons for fetching jokes, revealing punchlines, and quitting
+        controls = tk.Frame(main_card, bg=self.PANEL_BG)
+        controls.pack(pady=(0, 14))
+
+        self.tell_button = self._make_button(
+            controls,
+            "Tell Me a Joke",
+            self.tell_joke,
+            self.BTN_BG,
+            self.BTN_HOVER,
+            self.ACCENT_CYAN,
+        )
+        self.tell_button.grid(row=0, column=0, padx=5)
+
+        self.punchline_button = self._make_button(
+            controls,
+            "Show Punchline",
+            self.show_punchline,
+            self.BTN_BG,
+            self.BTN_HOVER,
+            self.ACCENT_LAVENDER,
+        )
+        self.punchline_button.grid(row=0, column=1, padx=5)
+        self.punchline_button.config(state=tk.DISABLED)
+
+        self.quit_button = self._make_button(
+            controls,
+            "Quit",
+            self.quit_app,
+            self.BTN_BG,
+            self.BTN_HOVER,
+            self.ACCENT_ROSE,
+        )
+        self.quit_button.grid(row=0, column=2, padx=5)
+        
+if __name__ == "__main__":
+    # Switch working directory to the script folder so relative paths stay predictable
+    os.chdir(Path(__file__).resolve().parent)
+    root = tk.Tk()
+    app = AlexaJokeApp(root)
+    root.mainloop()
